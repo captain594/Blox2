@@ -1,0 +1,236 @@
+-- =================================================================
+-- 🚀 BLOX FRUITS PREMIUM HUB (Redz / Hoho Style)
+-- =================================================================
+
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "Blox Fruits | Premium Hub V4",
+   LoadingTitle = "Loading Premium Features...",
+   LoadingSubtitle = "by Assistant",
+   ConfigurationSaving = { Enabled = false }
+})
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+-- Variables
+local aimbotEnabled = false
+local skillLockEnabled = false
+local espEnabled = false
+local fovRadius = 150
+
+-- -----------------------------------------------------------------
+-- 🎨 Drawing 2D (FOV Circle & Tracer Line)
+-- -----------------------------------------------------------------
+local FovCircle = Drawing.new("Circle")
+FovCircle.Color = Color3.fromRGB(0, 255, 170) -- สีเขียวมิ้นต์สไตล์ Hub ดัง
+FovCircle.Thickness = 1.5
+FovCircle.NumSides = 60
+FovCircle.Radius = fovRadius
+FovCircle.Filled = false
+FovCircle.Visible = false
+
+local TracerLine = Drawing.new("Line")
+TracerLine.Color = Color3.fromRGB(255, 50, 50) -- สีแดงสดเลเซอร์
+TracerLine.Thickness = 2
+TracerLine.Transparency = 1
+TracerLine.Visible = false
+
+-- -----------------------------------------------------------------
+-- 🛠️ Helper Functions
+-- -----------------------------------------------------------------
+local function getClosestPlayerInFOV()
+   local closest = nil
+   local shortestDistance = fovRadius
+   local viewportCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+
+   for _, p in pairs(Players:GetPlayers()) do
+      if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+         local hum = p.Character:FindFirstChildOfClass("Humanoid")
+         if hum and hum.Health > 0 then
+            local hrp = p.Character.HumanoidRootPart
+            local screenPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+            
+            if onScreen then
+               local mousePos = Vector2.new(screenPos.X, screenPos.Y)
+               local distFromCenter = (mousePos - viewportCenter).Magnitude
+               
+               if distFromCenter < shortestDistance then
+                  shortestDistance = distFromCenter
+                  closest = p
+               end
+            end
+         end
+      end
+   end
+   return closest
+end
+
+local function aimAt(targetPlayer)
+   if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+      local tPos = targetPlayer.Character.HumanoidRootPart.Position
+      -- หมุนกล้องหาเป้าหมาย
+      Camera.CFrame = CFrame.new(Camera.CFrame.Position, tPos)
+      -- หมุนตัวละครเราตามด้วยเพื่อให้สกิลไม่พลาดเป้า
+      if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+         local myHRP = LocalPlayer.Character.HumanoidRootPart
+         myHRP.CFrame = CFrame.new(myHRP.Position, Vector3.new(tPos.X, myHRP.Position.Y, tPos.Z))
+      end
+   end
+end
+
+-- -----------------------------------------------------------------
+-- ⚡ Skill Aimbot Event (Z, X, C, V, F, Mouse1)
+-- -----------------------------------------------------------------
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+   if gameProcessed then return end
+   
+   if skillLockEnabled or aimbotEnabled then
+      local skillKeys = {
+         Enum.KeyCode.Z, Enum.KeyCode.X, Enum.KeyCode.C, 
+         Enum.KeyCode.V, Enum.KeyCode.F, Enum.UserInputType.MouseButton1
+      }
+      
+      for _, key in ipairs(skillKeys) do
+         if input.KeyCode == key or input.UserInputType == key then
+            local target = getClosestPlayerInFOV()
+            if target then
+               aimAt(target)
+            end
+            break
+         end
+      end
+   end
+end)
+
+-- -----------------------------------------------------------------
+-- 🔄 Main Loop (ESP, FOV, Tracers)
+-- -----------------------------------------------------------------
+RunService.RenderStepped:Connect(function()
+   local screenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+   
+   -- อัปเดตวงกลม FOV
+   FovCircle.Position = screenCenter
+   FovCircle.Radius = fovRadius
+   FovCircle.Visible = aimbotEnabled or skillLockEnabled
+
+   -- อัปเดตเป้าหมายและเส้น Tracer
+   local currentTarget = getClosestPlayerInFOV()
+   
+   if (aimbotEnabled or skillLockEnabled) and currentTarget and currentTarget.Character and currentTarget.Character:FindFirstChild("HumanoidRootPart") then
+      local tHRP = currentTarget.Character.HumanoidRootPart
+      local screenPos, onScreen = Camera:WorldToViewportPoint(tHRP.Position)
+      
+      if onScreen then
+         TracerLine.Start = screenCenter
+         TracerLine.To = Vector2.new(screenPos.X, screenPos.Y)
+         TracerLine.Visible = true
+         
+         -- ถ้าเปิด Aimbot แบบตลอดเวลา (Silent Aimbot/Cam Lock)
+         if aimbotEnabled then
+            aimAt(currentTarget)
+         end
+      else
+         TracerLine.Visible = false
+      end
+   else
+      TracerLine.Visible = false
+   end
+
+   -- ระบบ ESP ระดับพรีเมียม (Health Bar + Distance + Tool)
+   if espEnabled then
+      local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+      for _, p in pairs(Players:GetPlayers()) do
+         if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("Head") and myHRP then
+            local head = p.Character.Head
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+            local espGui = head:FindFirstChild("RedzStyle_ESP")
+            
+            if not espGui then
+               espGui = Instance.new("BillboardGui")
+               espGui.Name = "RedzStyle_ESP"
+               espGui.Size = UDim2.new(0, 220, 0, 60)
+               espGui.StudsOffset = Vector3.new(0, 3.5, 0)
+               espGui.AlwaysOnTop = true
+               espGui.Parent = head
+               
+               local txt = Instance.new("TextLabel", espGui)
+               txt.Size = UDim2.new(1, 0, 1, 0)
+               txt.BackgroundTransparency = 1
+               txt.TextColor3 = Color3.fromRGB(255, 255, 255)
+               txt.TextStrokeTransparency = 0
+               txt.TextSize = 13
+               txt.Font = Enum.Font.SourceSansBold
+            end
+            
+            if hum then
+               local dist = math.floor((head.Position - myHRP.Position).Magnitude)
+               local tool = p.Character:FindFirstChildOfClass("Tool")
+               local toolName = tool and tool.Name or "หมัดเปล่า"
+               local hpPercent = math.floor((hum.Health / hum.MaxHealth) * 100)
+               
+               espGui.TextLabel.Text = string.format(
+                  "👤 %s\n❤️ เลือด: %d%% | 📏 %dm\n⚔️ ถือ: %s", 
+                  p.DisplayName, hpPercent, dist, toolName
+               )
+            end
+         end
+      end
+   end
+end)
+
+-- -----------------------------------------------------------------
+-- 📱 UI TABS (Rayfield UI)
+-- -----------------------------------------------------------------
+local CombatTab = Window:CreateTab("Combat (ระบบต่อสู้)", 4483362458)
+local VisualTab = Window:CreateTab("Visuals (ระบบสายตา)", 4483362458)
+
+-- --- TAB 1: COMBAT ---
+CombatTab:CreateSection("Skill Aimbot (ยิงสกิลล็อคอัตโนมัติ)")
+
+CombatTab:CreateToggle({
+   Name = "⚡ เปิด/ปิด Skill Aimbot (กด Z/X/C/V/F แล้วหันยิง)",
+   CurrentValue = false,
+   Callback = function(v) skillLockEnabled = v end
+})
+
+CombatTab:CreateToggle({
+   Name = "🎯 เปิด/ปิด Silent Aimbot (ล็อคกล้องติดตลอด)",
+   CurrentValue = false,
+   Callback = function(v) aimbotEnabled = v end
+})
+
+CombatTab:CreateSlider({
+   Name = "ขนาดวงกลม FOV (Lock Radius)",
+   Range = {50, 500},
+   Increment = 10,
+   Suffix = "px",
+   CurrentValue = 150,
+   Callback = function(v) fovRadius = v end
+})
+
+-- --- TAB 2: VISUALS ---
+VisualTab:CreateSection("ESP Player (มองทะลุคนแบบค่ายดัง)")
+
+VisualTab:CreateToggle({
+   Name = "👁️ เปิด/ปิด ESP Full Info (เลือด + ระยะ + สกิล)",
+   CurrentValue = false,
+   Callback = function(v)
+      espEnabled = v
+      if not v then
+         for _, p in pairs(Players:GetPlayers()) do
+            if p.Character and p.Character:FindFirstChild("Head") and p.Character.Head:FindFirstChild("RedzStyle_ESP") then
+               p.Character.Head.RedzStyle_ESP:Destroy()
+            end
+         end
+      end
+   end
+})
+
